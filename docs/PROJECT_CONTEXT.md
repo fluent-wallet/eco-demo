@@ -58,7 +58,7 @@ eco-demo/
   - prepare/send UserOperation
   - copyable PackedUserOperation tuple arrays in EntryPoint field order for signed single and bulk requests, including a `复制 UserOperation` action without broadcasting; unsigned preparation does not expose signatures or tuple arrays; uint256 values use decimal strings without precision loss
   - executeBatch call list
-  - CFX transfer calls
+  - Single and batch CFX transfers accept an explicit amount of 0 and optional 0x-prefixed hex data (two digits per byte). Blank data defaults to `0x`. Adding a transfer to a batch saves its amount and data at that point.
   - bulk UserOps
   - configurable UserOperation nonce key with bulk per-item nonce keys and parallel signed-request broadcasting
   - bulk UserOps that always send through connected wallet A and optionally also send through bulk private-key owner B when that field is non-empty

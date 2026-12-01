@@ -3,6 +3,7 @@ import { WalletControl } from '@eco-demo/wallet-connect'
 import { useWalletClient } from 'wagmi'
 import {
   isAddress,
+  isHex,
   parseEther,
   type Abi,
   type Address,
@@ -172,26 +173,18 @@ function getErrorMessage(caught: unknown, fallback: string) {
   return caught instanceof Error ? caught.message : fallback
 }
 
-function parseCfxAmount(
-  value: string,
-  label: string,
-  options?: { allowZero?: boolean },
-) {
-  const normalized = value.trim() || '0'
+function parseCfxAmount(value: string, label: string) {
+  const normalized = value.trim()
+  if (!/\d/.test(normalized)) {
+    throw new Error(`${label} 需要填写有效的 CFX 数量。`)
+  }
+  if (normalized.startsWith('-')) {
+    throw new Error(`${label} 不能为负数。`)
+  }
 
   try {
-    const parsed = parseEther(normalized)
-    if (parsed < 0n) {
-      throw new Error(`${label} 不能为负数。`)
-    }
-    if (!options?.allowZero && parsed <= 0n) {
-      throw new Error(`${label} 需要大于 0。`)
-    }
-    return parsed
-  } catch (caught) {
-    if (caught instanceof Error && caught.message.endsWith('。')) {
-      throw caught
-    }
+    return parseEther(normalized)
+  } catch {
     throw new Error(`${label} 需要填写有效的 CFX 数量。`)
   }
 }
@@ -547,6 +540,8 @@ function OperationPanel({
   setAdvancedTransferTo,
   advancedTransferAmount,
   setAdvancedTransferAmount,
+  advancedTransferData,
+  setAdvancedTransferData,
   advancedBatchCalls,
   abiStatus,
   abiError,
@@ -588,6 +583,8 @@ function OperationPanel({
   setAdvancedTransferTo: (value: string) => void
   advancedTransferAmount: string
   setAdvancedTransferAmount: (value: string) => void
+  advancedTransferData: string
+  setAdvancedTransferData: (value: string) => void
   advancedBatchCalls: AdvancedBatchCall[]
   abiStatus: AbiLoadState
   abiError: string | null
@@ -747,7 +744,7 @@ function OperationPanel({
                 />
               </label>
               <label className="field">
-                <span>CFX 数量</span>
+                <span>CFX 数量（可为 0）</span>
                 <input
                   value={advancedTransferAmount}
                   onChange={(event) =>
@@ -755,6 +752,15 @@ function OperationPanel({
                   }
                   inputMode="decimal"
                   placeholder="0.01"
+                />
+              </label>
+              <label className="field wide-field">
+                <span>转账 data（可选）</span>
+                <input
+                  value={advancedTransferData}
+                  onChange={(event) => setAdvancedTransferData(event.target.value)}
+                  placeholder="例如 0x1234，留空使用 0x"
+                  spellCheck={false}
                 />
               </label>
             </div>
@@ -976,6 +982,7 @@ function App() {
   const [advancedTransferEnabled, setAdvancedTransferEnabled] = useState(false)
   const [advancedTransferTo, setAdvancedTransferTo] = useState('')
   const [advancedTransferAmount, setAdvancedTransferAmount] = useState('')
+  const [advancedTransferData, setAdvancedTransferData] = useState('')
   const [advancedBatchCalls, setAdvancedBatchCalls] = useState<
     AdvancedBatchCall[]
   >([])
@@ -1294,7 +1301,7 @@ function App() {
 
     const value =
       selectedFunction.stateMutability === 'payable'
-        ? parseCfxAmount(advancedValue, '调用附带 CFX', { allowZero: true })
+        ? parseCfxAmount(advancedValue.trim() || '0', '调用附带 CFX')
         : 0n
 
     return {
@@ -1310,10 +1317,14 @@ function App() {
     }
 
     const value = parseCfxAmount(advancedTransferAmount, 'CFX 转账数量')
+    const data = advancedTransferData.trim() || '0x'
+    if (!isHex(data) || data.length % 2 !== 0) {
+      throw new Error('转账 data 需要以 0x 开头，每个字节使用两位十六进制字符。')
+    }
 
     return {
       to: advancedTransferTo,
-      data: '0x' as Hex,
+      data,
       value,
     }
   }
@@ -1776,6 +1787,8 @@ function App() {
             setAdvancedTransferTo={setAdvancedTransferTo}
             advancedTransferAmount={advancedTransferAmount}
             setAdvancedTransferAmount={setAdvancedTransferAmount}
+            advancedTransferData={advancedTransferData}
+            setAdvancedTransferData={setAdvancedTransferData}
             advancedBatchCalls={advancedBatchCalls}
             abiStatus={abiStatus}
             abiError={abiError}
